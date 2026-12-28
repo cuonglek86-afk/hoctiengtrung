@@ -26,6 +26,8 @@ textarea{width:100%;background:var(--card);color:var(--ink);border:1px solid var
 <div id="card" aria-live="polite"></div>
 <div id="opts"></div>
 <div class="row" id="nav"><button id="say">🔊 Nghe</button><button id="know">Đã thuộc</button><button id="next">Từ tiếp</button></div>
+<div class="row"><button id="mic">🎤 Đọc thử</button></div>
+<p id="rs" role="status" style="white-space:pre-line"></p>
 <p><label for="file"><b>Tải file tài liệu vào cấp đang chọn</b></label><br><input type="file" id="file" accept=".txt,.csv,.xlsx,.xls,.docx" style="max-width:100%"></p>
 <p class="mute">Mỗi dòng hoặc hàng: chữ Hán, pinyin, đọc bồi, nghĩa (hoặc chỉ chữ Hán và nghĩa). File Word, TXT ngăn cách bằng dấu |</p>
 <p id="fmsg" role="status"></p>
@@ -44,7 +46,7 @@ let lv=0,mode='F',i=0,flip=false,known=load('known',{}),extra=load('extra',{});
 const words=()=>D[lv].split(';').concat(extra[lv]||[]).map(s=>s.split('|'));
 function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 function show(){
-const w=words();i%=w.length;const[h,p,b,m]=w[i],c=$('card');flip=false;
+const w=words();i%=w.length;$('rs').textContent='';const[h,p,b,m]=w[i],c=$('card');flip=false;
 c.replaceChildren(el('div','hz',h));$('opts').replaceChildren();
 [...$('levels').children].forEach((x,n)=>x.className=n==lv?'on':'');
 $('mF').className=mode=='F'?'on':'';$('mQ').className=mode=='Q'?'on':'';
@@ -75,5 +77,19 @@ if(!ok.length){out.textContent='Không tìm thấy từ nào. Hãy kiểm tra m�
 const start=words().length;extra[lv]=(extra[lv]||[]).concat(ok);save('extra',extra);i=start;show();out.textContent=`Đã thêm ${ok.length} từ vào HSK${lv+1}`}
 catch{out.textContent='Không đọc được file này. Hãy thử lại với TXT, CSV, Excel hoặc Word (.docx).'}
 finally{e.target.value=''}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec;
+const clean=s=>s.replace(/[^\u3400-\u9fff0-9]/g,'').replace(/10/g,'十').replace(/[0-9]/g,d=>'零一二三四五六七八九'[d]);
+function speak(t){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.6;speechSynthesis.cancel();speechSynthesis.speak(u)}
+function tones(p){const n={'\u0304':'thanh 1 (cao, ngang)','\u0301':'thanh 2 (đi lên)','\u030c':'thanh 3 (xuống thấp rồi lên)','\u0300':'thanh 4 (rơi mạnh xuống)'};return (p.normalize('NFD').match(/[\u0304\u0301\u030c\u0300]/g)||[]).map(c=>n[c]).join(', ')}
+$('mic').onclick=()=>{const out=$('rs');if(!SR){out.textContent='Trình duyệt này chưa hỗ trợ nghe giọng nói. Hãy mở web bằng Safari.';return}
+if(rec)rec.abort();const[h,p,b]=words()[i],r=rec=new SR();r.lang='zh-CN';r.maxAlternatives=5;let done=false;
+const same=()=>words()[i][0]==h;
+r.onresult=e=>{done=true;if(!same())return;const alts=[...e.results[0]].map(a=>clean(a.transcript));
+const py=new Map(D.join(';').split(';').map(s=>s.split('|')).map(x=>[x[0],x[1]]));
+if(alts.some(a=>a==clean(h)||py.get(a)==p))out.textContent='✅ Đúng rồi!';
+else{out.textContent=`❌ Chưa đúng. Máy nghe thành: ${alts[0]||'(không rõ)'}\nĐọc chuẩn: ${p} (${b})\n${tones(p)}\nNghe mẫu rồi bấm Đọc thử lại.`;speak(h)}};
+r.onerror=e=>{done=true;if(same())out.textContent=e.error=='not-allowed'||e.error=='service-not-allowed'?'Chưa dùng được micro. Hãy cho phép micro và bật Đọc chính tả trong Cài đặt, rồi mở bằng Safari.':'Chưa nghe được. Bấm Đọc thử rồi đọc lại.'};
+r.onend=()=>{if(!done&&r==rec&&same())out.textContent='Chưa nghe được. Bấm Đọc thử rồi đọc lại.'};
+window.speechSynthesis?.cancel();out.textContent='Đang nghe… đọc từ trên thẻ.';try{r.start()}catch{out.textContent='Không mở được micro. Thử lại.'}};
 show();
 </script></body></html>
