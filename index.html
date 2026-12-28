@@ -26,6 +26,7 @@ textarea{width:100%;background:var(--card);color:var(--ink);border:1px solid var
 <div id="card" aria-live="polite"></div>
 <div id="opts"></div>
 <div class="row" id="nav"><button id="say">🔊 Nghe</button><button id="know">Đã thuộc</button><button id="next">Từ tiếp</button></div>
+<div class="row"><select id="voice" aria-label="Giọng đọc" style="flex:2;min-width:0;font:inherit;padding:8px"></select><select id="rate" aria-label="Tốc độ đọc" style="flex:1;font:inherit;padding:8px"><option value=".6">Chậm</option><option value=".8" selected>Vừa</option><option value="1">Nhanh</option></select></div>
 <div class="row"><button id="mic">🎤 Đọc thử</button></div>
 <p id="rs" role="status" style="white-space:pre-line"></p>
 <p><label for="file"><b>Tải file tài liệu vào cấp đang chọn</b></label><br><input type="file" id="file" accept=".txt,.csv,.xlsx,.xls,.docx" style="max-width:100%"></p>
@@ -60,7 +61,7 @@ for(let n=0;n<6;n++){const x=el('button','','HSK'+(n+1));x.onclick=()=>{lv=n;i=0
 $('mF').onclick=()=>{mode='F';show()};$('mQ').onclick=()=>{mode='Q';show()};
 $('next').onclick=()=>{i++;show()};
 $('know').onclick=()=>{known[words()[i][0]]=1;save('known',known);i++;show()};
-$('say').onclick=()=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(words()[i][0]);u.lang='zh-CN';u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u)};
+$('say').onclick=()=>speak(words()[i][0]);
 $('add').onclick=()=>{const all=$('txt').value.split('\n').map(s=>s.trim()).filter(Boolean),ok=all.filter(s=>s.split('|').length==4);
 extra[lv]=(extra[lv]||[]).concat(ok);save('extra',extra);$('txt').value=all.filter(s=>!ok.includes(s)).join('\n');
 $('msg').textContent=`Đã thêm ${ok.length} từ`+(all.length>ok.length?`, còn ${all.length-ok.length} dòng sai mẫu`:'');show()};
@@ -79,7 +80,14 @@ catch{out.textContent='Không đọc được file này. Hãy thử lại với 
 finally{e.target.value=''}};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec;
 const clean=s=>s.replace(/[^\u3400-\u9fff0-9]/g,'').replace(/10/g,'十').replace(/[0-9]/g,d=>'零一二三四五六七八九'[d]);
-function speak(t){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.6;speechSynthesis.cancel();speechSynthesis.speak(u)}
+function voices(){return (window.speechSynthesis?.getVoices()||[]).filter(v=>/^zh[-_](CN|TW)/i.test(v.lang))}
+function fillVoices(){const score=v=>(/premium|enhanced|nâng cao|cao cấp/i.test(v.name+v.voiceURI)?0:/ting|mei.?jia|li.?mu|yu.?shu/i.test(v.name)?1:2);const list=voices().sort((a,b)=>score(a)-score(b)),sel=$('voice'),want=load('voice','');
+sel.replaceChildren(...list.map(v=>new Option(`${v.name} (${/TW/i.test(v.lang)?'Đài Loan':'Đại lục'})`,v.voiceURI)));
+if(!list.length)sel.append(new Option('Giọng mặc định',''));else if(list.some(v=>v.voiceURI==want))sel.value=want}
+function speak(t){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t),v=voices().find(x=>x.voiceURI==$('voice').value);u.lang=v?v.lang:'zh-CN';if(v)u.voice=v;u.rate=+$('rate').value;speechSynthesis.cancel();speechSynthesis.speak(u)}
+fillVoices();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=fillVoices;
+$('rate').value=load('rate','.8');$('rate').onchange=()=>{save('rate',$('rate').value);speak(words()[i][0])};
+$('voice').onchange=()=>{save('voice',$('voice').value);speak(words()[i][0])};
 function tones(p){const n={'\u0304':'thanh 1 (cao, ngang)','\u0301':'thanh 2 (đi lên)','\u030c':'thanh 3 (xuống thấp rồi lên)','\u0300':'thanh 4 (rơi mạnh xuống)'};return (p.normalize('NFD').match(/[\u0304\u0301\u030c\u0300]/g)||[]).map(c=>n[c]).join(', ')}
 $('mic').onclick=()=>{const out=$('rs');if(!SR){out.textContent='Trình duyệt này chưa hỗ trợ nghe giọng nói. Hãy mở web bằng Safari.';return}
 if(rec)rec.abort();const[h,p,b]=words()[i],r=rec=new SR();r.lang='zh-CN';r.maxAlternatives=5;let done=false;
