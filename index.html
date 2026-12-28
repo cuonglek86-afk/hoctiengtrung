@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Học tiếng Trung HSK1–6</title>
+<meta name="claude:search" content="Ứng dụng học từ vựng tiếng Trung HSK1 đến HSK6 bằng thẻ lật và trắc nghiệm, có pinyin, đọc bồi tiếng Việt, phát âm và thêm từ riêng.">
+<style>
+:root{--bg:#eef4f1;--card:#fff;--ink:#14302a;--mute:#567069;--red:#c22b35;--jade:#1f7a63;--line:#cbdcd5;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1f1b;--card:#17302a;--ink:#e8f3ef;--mute:#9dbab1;--red:#ff7b7f;--jade:#6fd0b3;--line:#2d4b43;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1f1b;--card:#17302a;--ink:#e8f3ef;--mute:#9dbab1;--red:#ff7b7f;--jade:#6fd0b3;--line:#2d4b43;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}h1{font-size:1.3rem;margin:0 0 12px}
+.row{display:flex;gap:6px;margin-bottom:10px}
+button{flex:1;padding:10px 4px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+button.on{background:var(--jade);border-color:var(--jade);color:var(--bg)}
+#card{background:var(--card);border:2px solid var(--red);border-radius:6px;min-height:270px;padding:20px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin-bottom:10px}
+.hz{font-size:4.2rem;color:var(--red);font-family:"KaiTi","STKaiti",serif;line-height:1.2}
+.mute{color:var(--mute)}#opts{display:grid;gap:6px}
+button.ok{border:3px solid var(--jade)}button.no{border:3px solid var(--red)}
+textarea{width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+</style></head><body><main>
+<h1>Học tiếng Trung HSK1–6</h1>
+<div class="row" id="levels"></div>
+<div class="row"><button id="mF">Thẻ từ</button><button id="mQ">Trắc nghiệm</button></div>
+<p class="mute" id="stat"></p>
+<div id="card" aria-live="polite"></div>
+<div id="opts"></div>
+<div class="row" id="nav"><button id="say">🔊 Nghe</button><button id="know">Đã thuộc</button><button id="next">Từ tiếp</button></div>
+<p><label for="file"><b>Tải file tài liệu vào cấp đang chọn</b></label><br><input type="file" id="file" accept=".txt,.csv,.xlsx,.xls,.docx" style="max-width:100%"></p>
+<p class="mute">Mỗi dòng hoặc hàng: chữ Hán, pinyin, đọc bồi, nghĩa (hoặc chỉ chữ Hán và nghĩa). File Word, TXT ngăn cách bằng dấu |</p>
+<p id="fmsg" role="status"></p>
+<details><summary>Thêm từ của bạn vào cấp đang chọn</summary>
+<p class="mute">Mỗi dòng: chữ Hán|pinyin|đọc bồi|nghĩa</p>
+<textarea id="txt" rows="5"></textarea><div class="row"><button id="add">Thêm từ</button></div><p id="msg" class="mute"></p></details>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+const D=[
+"你好|nǐ hǎo|ní hảo|xin chào;谢谢|xièxie|xiê xiê|cảm ơn;再见|zàijiàn|chai chiên|tạm biệt;我|wǒ|ủa|tôi;你|nǐ|nỉ|bạn;好|hǎo|hảo|tốt;爱|ài|ai|yêu;吃|chī|chư|ăn;喝|hē|hưa|uống;水|shuǐ|suẩy|nước;家|jiā|cha|nhà;老师|lǎoshī|lảo sư|giáo viên;学生|xuésheng|xuế sâng|học sinh;朋友|péngyou|pấng dẩu|bạn bè;钱|qián|chén|tiền",
+"因为|yīnwèi|in guây|bởi vì;所以|suǒyǐ|xủa ỷ|cho nên;但是|dànshì|tan sư|nhưng;已经|yǐjīng|ỷ chinh|đã;准备|zhǔnbèi|chuẩn bây|chuẩn bị;开始|kāishǐ|khai sử|bắt đầu;快乐|kuàilè|khoai lưa|vui vẻ;旅游|lǚyóu|lủy dấu|du lịch;运动|yùndòng|uyn tung|vận động;便宜|piányi|pén i|rẻ;帮助|bāngzhù|pang chu|giúp đỡ;介绍|jièshào|chiê sao|giới thiệu",
+"环境|huánjìng|hoán chinh|môi trường;习惯|xíguàn|xí quan|thói quen;决定|juédìng|chuế tinh|quyết định;影响|yǐngxiǎng|ính xẻng|ảnh hưởng;认为|rènwéi|rân guấy|cho rằng;方便|fāngbiàn|phang piên|thuận tiện;检查|jiǎnchá|chiển chá|kiểm tra;经常|jīngcháng|chinh cháng|thường xuyên;解决|jiějué|chiể chuế|giải quyết;满意|mǎnyì|mản i|hài lòng;需要|xūyào|xuy dao|cần;历史|lìshǐ|li sử|lịch sử",
+"经济|jīngjì|chinh chi|kinh tế;坚持|jiānchí|chiên chứ|kiên trì;竞争|jìngzhēng|chinh châng|cạnh tranh;经验|jīngyàn|chinh diên|kinh nghiệm;态度|tàidù|thai tu|thái độ;压力|yālì|da li|áp lực;责任|zérèn|chứa rân|trách nhiệm;适应|shìyìng|sư inh|thích nghi;积累|jīlěi|chi lẩy|tích lũy;尊重|zūnzhòng|chuân chung|tôn trọng;效果|xiàoguǒ|xeo của|hiệu quả;至少|zhìshǎo|chư sảo|ít nhất",
+"充分|chōngfèn|chung phân|đầy đủ;把握|bǎwò|pả ủa|nắm bắt;承受|chéngshòu|chấng sâu|chịu đựng;追求|zhuīqiú|chuây chiếu|theo đuổi;谨慎|jǐnshèn|chỉn sân|thận trọng;趋势|qūshì|chuy sư|xu thế;资源|zīyuán|chư doén|tài nguyên;启发|qǐfā|chỉ pha|gợi mở;灵活|línghuó|lính húa|linh hoạt;维护|wéihù|guấy hu|bảo vệ;贡献|gòngxiàn|cung xiên|cống hiến;彻底|chèdǐ|chưa tỉ|triệt để",
+"斟酌|zhēnzhuó|chân chúa|cân nhắc;遏制|èzhì|ưa chư|kìm hãm;弥补|míbǔ|mí pủ|bù đắp;颠覆|diānfù|tiên phu|lật đổ;锲而不舍|qiè'érbùshě|chiê ớ pu sửa|kiên trì không bỏ;潜移默化|qiányímòhuà|chén í mua hoa|thấm dần;琢磨|zuómo|chúa mua|ngẫm nghĩ;渲染|xuànrǎn|xuyên rản|tô đậm;融洽|róngqià|rúng chia|hòa hợp;瓶颈|píngjǐng|pính chỉnh|nút thắt;妥善|tuǒshàn|thủa san|ổn thỏa;憧憬|chōngjǐng|chung chỉnh|mơ ước"];
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let lv=0,mode='F',i=0,flip=false,known=load('known',{}),extra=load('extra',{});
+const words=()=>D[lv].split(';').concat(extra[lv]||[]).map(s=>s.split('|'));
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+function show(){
+const w=words();i%=w.length;const[h,p,b,m]=w[i],c=$('card');flip=false;
+c.replaceChildren(el('div','hz',h));$('opts').replaceChildren();
+[...$('levels').children].forEach((x,n)=>x.className=n==lv?'on':'');
+$('mF').className=mode=='F'?'on':'';$('mQ').className=mode=='Q'?'on':'';
+$('stat').textContent=`HSK${lv+1}: đã thuộc ${w.filter(x=>known[x[0]]).length}/${w.length}${known[h]?' (từ này đã thuộc)':''}`;
+if(mode=='F')c.append(el('div','mute','Chạm để xem nghĩa'));
+else{const pool=[...new Set(w.map(x=>x[3]).filter(x=>x!=m))].sort(()=>Math.random()-.5).slice(0,3);
+[...pool,m].sort(()=>Math.random()-.5).forEach(o=>{const btn=el('button','',o);btn.onclick=()=>{btn.className=o==m?'ok':'no';if(o==m&&!flip){flip=true;reveal(c,p,b,m)}};$('opts').append(btn)})}}
+function reveal(c,p,b,m){c.lastChild.matches('.mute')&&mode=='F'&&c.lastChild.remove();c.append(el('div','',p),el('div','mute','Đọc bồi: '+b),el('h2','',m))}
+$('card').onclick=()=>{if(mode=='F'&&!flip){flip=true;const[,p,b,m]=words()[i];reveal($('card'),p,b,m)}};
+for(let n=0;n<6;n++){const x=el('button','','HSK'+(n+1));x.onclick=()=>{lv=n;i=0;show()};$('levels').append(x)}
+$('mF').onclick=()=>{mode='F';show()};$('mQ').onclick=()=>{mode='Q';show()};
+$('next').onclick=()=>{i++;show()};
+$('know').onclick=()=>{known[words()[i][0]]=1;save('known',known);i++;show()};
+$('say').onclick=()=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(words()[i][0]);u.lang='zh-CN';u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u)};
+$('add').onclick=()=>{const all=$('txt').value.split('\n').map(s=>s.trim()).filter(Boolean),ok=all.filter(s=>s.split('|').length==4);
+extra[lv]=(extra[lv]||[]).concat(ok);save('extra',extra);$('txt').value=all.filter(s=>!ok.includes(s)).join('\n');
+$('msg').textContent=`Đã thêm ${ok.length} từ`+(all.length>ok.length?`, còn ${all.length-ok.length} dòng sai mẫu`:'');show()};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const out=$('fmsg');out.textContent='Đang đọc file…';
+try{const ext=f.name.split('.').pop().toLowerCase(),lines=t=>t.split(/\r?\n/).map(s=>s.split(/[|\t]/));let rows;
+if(ext=='docx')rows=lines((await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value);
+else if(ext=='txt')rows=lines(await f.text());
+else{const wb=ext=='csv'?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());
+rows=wb.SheetNames.flatMap(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}))}
+const ok=[];for(let r of rows){r=Array.from(r,x=>String(x??'').replaceAll('|','/').replaceAll(';',',').trim());while(r.length&&!r.at(-1))r.pop();
+if(r.length<2||!/[\u3400-\u9fff]/.test(r[0]))continue;
+const[h,a,b]=r;ok.push((r.length==2?[h,'','',a]:r.length==3?[h,a,'',b]:r.slice(0,4)).join('|'))}
+if(!ok.length){out.textContent='Không tìm thấy từ nào. Hãy kiểm tra mẫu dòng ở trên.';return}
+const start=words().length;extra[lv]=(extra[lv]||[]).concat(ok);save('extra',extra);i=start;show();out.textContent=`Đã thêm ${ok.length} từ vào HSK${lv+1}`}
+catch{out.textContent='Không đọc được file này. Hãy thử lại với TXT, CSV, Excel hoặc Word (.docx).'}
+finally{e.target.value=''}};
+show();
+</script></body></html>
